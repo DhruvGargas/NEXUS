@@ -1,0 +1,3454 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>NEXUS — Reliability Control Plane</title>
+
+    <style>
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --bg: #080b12;
+            --panel: #0e131d;
+            --panel-2: #111824;
+            --border: rgba(148, 163, 184, 0.13);
+
+            --text: #f1f5f9;
+            --muted: #8994a6;
+
+            --blue: #5b8cff;
+            --blue-soft: rgba(91, 140, 255, 0.12);
+
+            --green: #35d49a;
+            --green-soft: rgba(53, 212, 154, 0.11);
+
+            --yellow: #f5c451;
+            --yellow-soft: rgba(245, 196, 81, 0.11);
+
+            --orange: #ff9f5a;
+            --orange-soft: rgba(255, 159, 90, 0.11);
+
+            --red: #ff5d6c;
+            --red-soft: rgba(255, 93, 108, 0.11);
+
+            --purple: #a78bfa;
+
+            --radius: 14px;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            min-height: 100vh;
+
+            background:
+                radial-gradient(
+                    circle at 80% 0%,
+                    rgba(91, 140, 255, 0.09),
+                    transparent 28%
+                ),
+                radial-gradient(
+                    circle at 0% 30%,
+                    rgba(167, 139, 250, 0.05),
+                    transparent 25%
+                ),
+                var(--bg);
+
+            color: var(--text);
+
+            font-family:
+                Inter,
+                ui-sans-serif,
+                system-ui,
+                -apple-system,
+                BlinkMacSystemFont,
+                "Segoe UI",
+                sans-serif;
+        }
+
+        button,
+        input,
+        select {
+            font: inherit;
+        }
+
+        button {
+            cursor: pointer;
+        }
+
+        /* =====================================================
+           APP
+        ===================================================== */
+
+        .app {
+            display: flex;
+            min-height: 100vh;
+        }
+
+        .sidebar {
+            width: 245px;
+            min-height: 100vh;
+
+            position: fixed;
+            left: 0;
+            top: 0;
+            bottom: 0;
+
+            background: rgba(10, 14, 22, 0.92);
+
+            border-right: 1px solid var(--border);
+
+            padding: 24px 16px;
+
+            z-index: 20;
+
+            backdrop-filter: blur(18px);
+        }
+
+        .main {
+            margin-left: 245px;
+            width: calc(100% - 245px);
+
+            min-width: 0;
+
+            padding: 30px;
+
+            max-width: 1700px;
+        }
+
+        /* =====================================================
+           BRAND
+        ===================================================== */
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+
+            padding: 5px 10px 30px;
+        }
+
+        .brand-mark {
+            width: 38px;
+            height: 38px;
+
+            display: grid;
+            place-items: center;
+
+            border-radius: 11px;
+
+            background:
+                linear-gradient(
+                    135deg,
+                    #5b8cff,
+                    #8b5cf6
+                );
+
+            color: white;
+
+            font-weight: 900;
+
+            box-shadow:
+                0 10px 30px
+                rgba(91, 140, 255, 0.2);
+        }
+
+        .brand-name {
+            font-size: 18px;
+            font-weight: 800;
+            letter-spacing: -0.4px;
+        }
+
+        .brand-sub {
+            font-size: 10px;
+            color: var(--muted);
+            margin-top: 2px;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+        }
+
+        /* =====================================================
+           NAVIGATION
+        ===================================================== */
+
+        .nav-title {
+            padding: 0 12px 9px;
+
+            font-size: 10px;
+
+            text-transform: uppercase;
+
+            letter-spacing: 1.2px;
+
+            color: #596477;
+        }
+
+        .nav {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .nav button {
+            width: 100%;
+
+            border: 1px solid transparent;
+
+            background: transparent;
+
+            color: var(--muted);
+
+            padding: 11px 12px;
+
+            border-radius: 9px;
+
+            text-align: left;
+
+            transition:
+                background 0.2s,
+                color 0.2s,
+                transform 0.2s;
+        }
+
+        .nav button:hover {
+            background: rgba(255,255,255,0.04);
+            color: var(--text);
+            transform: translateX(2px);
+        }
+
+        .nav button.active {
+            background: var(--blue-soft);
+            border-color: rgba(91,140,255,0.18);
+            color: #dce7ff;
+        }
+
+        .nav-icon {
+            display: inline-block;
+            width: 22px;
+        }
+
+        /* =====================================================
+           SIDEBAR FOOTER
+        ===================================================== */
+
+        .sidebar-bottom {
+            position: absolute;
+
+            bottom: 20px;
+
+            left: 16px;
+            right: 16px;
+
+            padding: 14px;
+
+            border: 1px solid var(--border);
+
+            background: rgba(255,255,255,0.025);
+
+            border-radius: 12px;
+        }
+
+        .system-line {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+
+            font-size: 12px;
+        }
+
+        .system-status {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .dot {
+            width: 7px;
+            height: 7px;
+
+            border-radius: 50%;
+
+            background: var(--green);
+
+            box-shadow:
+                0 0 12px
+                rgba(53,212,154,0.7);
+
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.4;
+            }
+        }
+
+        /* =====================================================
+           TOP BAR
+        ===================================================== */
+
+        .topbar {
+            display: flex;
+
+            align-items: flex-start;
+
+            justify-content: space-between;
+
+            gap: 20px;
+
+            margin-bottom: 28px;
+        }
+
+        .eyebrow {
+            color: var(--blue);
+
+            font-size: 11px;
+
+            text-transform: uppercase;
+
+            letter-spacing: 1.5px;
+
+            font-weight: 700;
+
+            margin-bottom: 7px;
+        }
+
+        .page-title {
+            font-size: clamp(27px, 3vw, 39px);
+
+            line-height: 1;
+
+            letter-spacing: -1.5px;
+
+            font-weight: 800;
+        }
+
+        .page-description {
+            color: var(--muted);
+
+            margin-top: 10px;
+
+            font-size: 13px;
+        }
+
+        .top-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .live-badge {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+
+            padding: 9px 12px;
+
+            border:
+                1px solid
+                rgba(53,212,154,0.2);
+
+            background:
+                var(--green-soft);
+
+            color:
+                #8ff1ca;
+
+            border-radius: 9px;
+
+            font-size: 12px;
+
+            white-space: nowrap;
+        }
+
+        .refresh-info {
+            color: var(--muted);
+            font-size: 11px;
+        }
+
+        /* =====================================================
+           HEALTH
+        ===================================================== */
+
+        .health-banner {
+            display: flex;
+
+            align-items: center;
+
+            gap: 14px;
+
+            padding: 16px 18px;
+
+            margin-bottom: 22px;
+
+            border:
+                1px solid
+                rgba(53,212,154,0.2);
+
+            background:
+                linear-gradient(
+                    90deg,
+                    rgba(53,212,154,0.09),
+                    rgba(53,212,154,0.025)
+                );
+
+            border-radius: var(--radius);
+
+            transition:
+                border-color 0.25s,
+                background 0.25s;
+        }
+
+        .health-banner.bad {
+            border-color:
+                rgba(255,93,108,0.28);
+
+            background:
+                linear-gradient(
+                    90deg,
+                    rgba(255,93,108,0.1),
+                    rgba(255,93,108,0.025)
+                );
+        }
+
+        .health-icon {
+            width: 38px;
+            height: 38px;
+
+            display: grid;
+            place-items: center;
+
+            border-radius: 10px;
+
+            background:
+                var(--green-soft);
+
+            font-size: 17px;
+        }
+
+        .health-banner.bad .health-icon {
+            background: var(--red-soft);
+        }
+
+        .health-main {
+            flex: 1;
+        }
+
+        .health-title {
+            font-size: 13px;
+            font-weight: 700;
+        }
+
+        .health-text {
+            margin-top: 3px;
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        /* =====================================================
+           METRICS
+        ===================================================== */
+
+        .metrics {
+            display: grid;
+
+            grid-template-columns:
+                repeat(6, minmax(0, 1fr));
+
+            gap: 12px;
+
+            margin-bottom: 22px;
+        }
+
+        .metric {
+            position: relative;
+
+            overflow: hidden;
+
+            padding: 17px;
+
+            border:
+                1px solid
+                var(--border);
+
+            background:
+                linear-gradient(
+                    145deg,
+                    rgba(255,255,255,0.045),
+                    rgba(255,255,255,0.018)
+                );
+
+            border-radius: var(--radius);
+
+            transition:
+                transform 0.2s,
+                border-color 0.2s;
+        }
+
+        .metric:hover {
+            transform: translateY(-2px);
+
+            border-color:
+                rgba(148,163,184,0.23);
+        }
+
+        .metric::after {
+            content: "";
+
+            position: absolute;
+
+            width: 80px;
+            height: 80px;
+
+            right: -35px;
+            bottom: -35px;
+
+            border-radius: 50%;
+
+            background: var(--metric-color);
+
+            opacity: 0.07;
+
+            filter: blur(5px);
+        }
+
+        .metric-label {
+            color: var(--muted);
+
+            font-size: 11px;
+
+            text-transform: uppercase;
+
+            letter-spacing: 0.8px;
+        }
+
+        .metric-value {
+            margin-top: 9px;
+
+            font-size: 28px;
+
+            font-weight: 800;
+
+            letter-spacing: -1px;
+        }
+
+        .metric-sub {
+            margin-top: 6px;
+
+            font-size: 10px;
+
+            color: var(--muted);
+        }
+
+        .metric.pending {
+            --metric-color: var(--yellow);
+        }
+
+        .metric.processing {
+            --metric-color: var(--blue);
+        }
+
+        .metric.completed {
+            --metric-color: var(--green);
+        }
+
+        .metric.dead {
+            --metric-color: var(--red);
+        }
+
+        .metric.workers {
+            --metric-color: var(--purple);
+        }
+
+        .metric.waiting-age {
+            --metric-color: var(--orange);
+        }
+
+        /* =====================================================
+           DASHBOARD GRID
+        ===================================================== */
+
+        .dashboard-grid {
+            display: grid;
+
+            grid-template-columns:
+                minmax(0, 1.45fr)
+                minmax(300px, 0.75fr);
+
+            gap: 16px;
+
+            margin-bottom: 16px;
+        }
+
+        .panel {
+            background:
+                linear-gradient(
+                    145deg,
+                    rgba(255,255,255,0.035),
+                    rgba(255,255,255,0.015)
+                );
+
+            border:
+                1px solid
+                var(--border);
+
+            border-radius: var(--radius);
+
+            overflow: hidden;
+        }
+
+        .panel-header {
+            display: flex;
+
+            align-items: center;
+
+            justify-content: space-between;
+
+            padding: 17px 18px;
+
+            border-bottom:
+                1px solid
+                var(--border);
+        }
+
+        .panel-title {
+            font-size: 13px;
+            font-weight: 750;
+        }
+
+        .panel-subtitle {
+            color: var(--muted);
+
+            font-size: 10px;
+
+            margin-top: 4px;
+        }
+
+        .panel-actions {
+            display: flex;
+            gap: 7px;
+            align-items: center;
+        }
+
+        /* =====================================================
+           WORK QUEUE
+        ===================================================== */
+
+        .queue-content {
+            padding: 18px;
+        }
+
+        .queue-visual {
+            height: 9px;
+
+            background:
+                rgba(255,255,255,0.06);
+
+            border-radius: 20px;
+
+            overflow: hidden;
+
+            display: flex;
+
+            margin-bottom: 16px;
+        }
+
+        .queue-segment {
+            height: 100%;
+
+            transition:
+                width 0.5s ease;
+        }
+
+        .queue-pending {
+            background: var(--yellow);
+        }
+
+        .queue-processing {
+            background: var(--blue);
+        }
+
+        .queue-completed {
+            background: var(--green);
+        }
+
+        .queue-dead {
+            background: var(--red);
+        }
+
+        .queue-legend {
+            display: grid;
+
+            grid-template-columns:
+                repeat(4, 1fr);
+
+            gap: 10px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+
+            font-size: 11px;
+
+            color: var(--muted);
+        }
+
+        .legend-dot {
+            width: 8px;
+            height: 8px;
+
+            border-radius: 50%;
+        }
+
+        /* =====================================================
+           WORKERS
+        ===================================================== */
+
+        .worker-list {
+            padding: 8px 14px 14px;
+        }
+
+        .worker {
+            display: flex;
+
+            align-items: center;
+
+            gap: 12px;
+
+            padding: 13px 7px;
+
+            border-bottom:
+                1px solid
+                rgba(148,163,184,0.08);
+        }
+
+        .worker:last-child {
+            border-bottom: none;
+        }
+
+        .worker-icon {
+            width: 36px;
+            height: 36px;
+
+            display: grid;
+
+            place-items: center;
+
+            border-radius: 10px;
+
+            background:
+                var(--blue-soft);
+
+            color:
+                #9db9ff;
+        }
+
+        .worker-info {
+            flex: 1;
+
+            min-width: 0;
+        }
+
+        .worker-name {
+            font-size: 12px;
+            font-weight: 700;
+        }
+
+        .worker-meta {
+            margin-top: 4px;
+
+            color: var(--muted);
+
+            font-size: 10px;
+        }
+
+        .worker-state {
+            text-align: right;
+        }
+
+        .status-pill {
+            display: inline-flex;
+
+            align-items: center;
+
+            gap: 5px;
+
+            padding: 5px 8px;
+
+            border-radius: 20px;
+
+            font-size: 9px;
+
+            font-weight: 750;
+
+            text-transform: uppercase;
+
+            letter-spacing: 0.5px;
+        }
+
+        .status-pill::before {
+            content: "";
+
+            width: 5px;
+            height: 5px;
+
+            border-radius: 50%;
+
+            background: currentColor;
+        }
+
+        .status-running {
+            color: var(--green);
+            background: var(--green-soft);
+        }
+
+        .status-processing {
+            color: var(--blue);
+            background: var(--blue-soft);
+        }
+
+        .status-pending {
+            color: var(--yellow);
+            background: var(--yellow-soft);
+        }
+
+        .status-retry {
+            color: var(--orange);
+            background: var(--orange-soft);
+        }
+
+        .status-dead,
+        .status-disabled {
+            color: var(--red);
+            background: var(--red-soft);
+        }
+
+        /* =====================================================
+           EVENTS
+        ===================================================== */
+
+        .events-panel {
+            margin-bottom: 16px;
+        }
+
+        .event-toolbar {
+            display: flex;
+
+            gap: 8px;
+
+            flex-wrap: wrap;
+
+            padding: 13px 18px;
+
+            border-bottom:
+                1px solid
+                var(--border);
+        }
+
+        .search {
+            flex: 1;
+
+            min-width: 180px;
+
+            background:
+                rgba(255,255,255,0.035);
+
+            color: var(--text);
+
+            border:
+                1px solid
+                var(--border);
+
+            border-radius: 8px;
+
+            padding: 9px 11px;
+
+            outline: none;
+
+            font-size: 11px;
+        }
+
+        .search:focus {
+            border-color:
+                rgba(91,140,255,0.5);
+        }
+
+        .filter {
+            background:
+                rgba(255,255,255,0.035);
+
+            color: var(--muted);
+
+            border:
+                1px solid
+                var(--border);
+
+            border-radius: 8px;
+
+            padding: 9px;
+
+            outline: none;
+
+            font-size: 11px;
+        }
+
+        .filter option {
+            background: #101722;
+        }
+
+        .events {
+            max-height: 390px;
+
+            overflow: auto;
+        }
+
+        .event {
+            display: grid;
+
+            grid-template-columns:
+                105px
+                135px
+                minmax(120px, 0.5fr)
+                minmax(180px, 1fr);
+
+            gap: 15px;
+
+            align-items: center;
+
+            padding: 13px 18px;
+
+            border-bottom:
+                1px solid
+                rgba(148,163,184,0.07);
+
+            transition:
+                background 0.2s;
+        }
+
+        .event:hover {
+            background:
+                rgba(255,255,255,0.025);
+        }
+
+        .event-time {
+            color: var(--muted);
+            font-size: 10px;
+        }
+
+        .event-type {
+            font-size: 10px;
+            font-weight: 750;
+        }
+
+        .event-entity {
+            color: var(--muted);
+            font-size: 10px;
+
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .event-message {
+            font-size: 10px;
+            color: #c7d0dd;
+        }
+
+        .event-accepted {
+            color: var(--blue);
+        }
+
+        .event-completed {
+            color: var(--green);
+        }
+
+        .event-failed,
+        .event-dead {
+            color: var(--red);
+        }
+
+        .event-retry {
+            color: var(--orange);
+        }
+
+        .event-recovered,
+        .event-restarted {
+            color: var(--purple);
+        }
+
+        .event-release {
+            color: #c4b5fd;
+        }
+
+        /* =====================================================
+           RELEASES
+        ===================================================== */
+
+        .release-grid {
+            display: grid;
+
+            grid-template-columns:
+                0.8fr
+                1.2fr;
+
+            gap: 16px;
+
+            margin-bottom: 16px;
+        }
+
+        .release-current {
+            padding: 20px;
+        }
+
+        .release-version {
+            font-size: 34px;
+
+            font-weight: 850;
+
+            letter-spacing: -1px;
+
+            margin-top: 10px;
+        }
+
+        .release-target {
+            color: var(--muted);
+
+            font-size: 11px;
+
+            margin-top: 8px;
+        }
+
+        .release-actions {
+            display: flex;
+
+            gap: 8px;
+
+            flex-wrap: wrap;
+
+            margin-top: 20px;
+        }
+
+        /* =====================================================
+           BUTTONS
+        ===================================================== */
+
+        .btn {
+            border: none;
+
+            border-radius: 8px;
+
+            padding: 9px 13px;
+
+            font-size: 10px;
+
+            font-weight: 700;
+
+            transition:
+                transform 0.18s,
+                opacity 0.18s,
+                box-shadow 0.18s;
+        }
+
+        .btn:hover {
+            transform: translateY(-1px);
+            opacity: 0.92;
+        }
+
+        .btn-primary {
+            color: white;
+
+            background:
+                linear-gradient(
+                    135deg,
+                    #5b8cff,
+                    #4674e8
+                );
+
+            box-shadow:
+                0 7px 20px
+                rgba(91,140,255,0.16);
+        }
+
+        .btn-danger {
+            color: white;
+
+            background:
+                linear-gradient(
+                    135deg,
+                    #e84e5f,
+                    #c83d4e
+                );
+
+            box-shadow:
+                0 7px 20px
+                rgba(255,93,108,0.12);
+        }
+
+        .btn-ghost {
+            color: var(--muted);
+
+            background:
+                rgba(255,255,255,0.035);
+
+            border:
+                1px solid
+                var(--border);
+        }
+
+        /* =====================================================
+           FAILURE LAB
+        ===================================================== */
+
+        .failure-grid {
+            display: grid;
+
+            grid-template-columns:
+                repeat(4, 1fr);
+
+            gap: 10px;
+
+            padding: 18px;
+        }
+
+        .failure-card {
+            padding: 15px;
+
+            border:
+                1px solid
+                var(--border);
+
+            background:
+                rgba(255,255,255,0.02);
+
+            border-radius: 11px;
+
+            transition:
+                transform 0.2s,
+                border-color 0.2s;
+        }
+
+        .failure-card:hover {
+            transform: translateY(-2px);
+
+            border-color:
+                rgba(255,255,255,0.18);
+        }
+
+        .failure-icon {
+            font-size: 20px;
+
+            margin-bottom: 11px;
+        }
+
+        .failure-name {
+            font-size: 11px;
+            font-weight: 750;
+        }
+
+        .failure-desc {
+            color: var(--muted);
+
+            font-size: 9px;
+
+            line-height: 1.5;
+
+            margin:
+                5px 0 12px;
+        }
+
+        /* =====================================================
+           RELEASE TABLE
+        ===================================================== */
+
+        .release-table {
+            width: 100%;
+
+            border-collapse: collapse;
+        }
+
+        .release-table th,
+        .release-table td {
+            text-align: left;
+
+            padding: 11px 15px;
+
+            border-bottom:
+                1px solid
+                rgba(148,163,184,0.07);
+
+            font-size: 10px;
+        }
+
+        .release-table th {
+            color: var(--muted);
+
+            font-size: 9px;
+
+            text-transform: uppercase;
+
+            letter-spacing: 0.7px;
+        }
+
+        /* =====================================================
+           EMPTY
+        ===================================================== */
+
+        .empty {
+            padding: 35px;
+
+            text-align: center;
+
+            color: var(--muted);
+
+            font-size: 11px;
+        }
+
+        /* =====================================================
+           MOBILE NAV
+        ===================================================== */
+
+        .mobile-nav {
+            display: none;
+        }
+
+        /* =====================================================
+           RESPONSIVE
+        ===================================================== */
+
+        @media (max-width: 1350px) {
+
+            .metrics {
+                grid-template-columns:
+                    repeat(3, 1fr);
+            }
+
+        }
+
+        @media (max-width: 1100px) {
+
+            .dashboard-grid {
+                grid-template-columns:
+                    1fr;
+            }
+
+            .release-grid {
+                grid-template-columns:
+                    1fr;
+            }
+
+            .failure-grid {
+                grid-template-columns:
+                    repeat(2, 1fr);
+            }
+
+        }
+
+        @media (max-width: 800px) {
+
+            .sidebar {
+                display: none;
+            }
+
+            .main {
+                margin-left: 0;
+
+                width: 100%;
+
+                padding:
+                    20px 14px 100px;
+            }
+
+            .topbar {
+                flex-direction: column;
+            }
+
+            .top-actions {
+                width: 100%;
+
+                justify-content: space-between;
+            }
+
+            .metrics {
+                grid-template-columns:
+                    repeat(2, 1fr);
+            }
+
+            .queue-legend {
+                grid-template-columns:
+                    repeat(2, 1fr);
+            }
+
+            .event {
+                grid-template-columns:
+                    1fr;
+
+                gap: 5px;
+            }
+
+            .event-entity {
+                display: none;
+            }
+
+            .failure-grid {
+                grid-template-columns:
+                    1fr;
+            }
+
+            .mobile-nav {
+                display: flex;
+
+                position: fixed;
+
+                left: 10px;
+                right: 10px;
+                bottom: 10px;
+
+                z-index: 50;
+
+                padding: 8px;
+
+                border:
+                    1px solid
+                    var(--border);
+
+                border-radius: 14px;
+
+                background:
+                    rgba(14,19,29,0.94);
+
+                backdrop-filter: blur(20px);
+
+                justify-content: space-around;
+            }
+
+            .mobile-nav button {
+                border: none;
+
+                background: transparent;
+
+                color: var(--muted);
+
+                padding: 8px 14px;
+
+                font-size: 10px;
+
+                border-radius: 8px;
+            }
+
+            .mobile-nav button.active {
+                background:
+                    var(--blue-soft);
+
+                color:
+                    #bcd0ff;
+            }
+
+        }
+
+        @media (max-width: 480px) {
+
+            .metrics {
+                grid-template-columns:
+                    1fr 1fr;
+            }
+
+            .metric-value {
+                font-size: 23px;
+            }
+
+            .page-title {
+                font-size: 28px;
+            }
+
+        }
+
+    </style>
+
+</head>
+
+
+<body>
+
+
+<div class="app">
+
+
+<!-- =========================================================
+     SIDEBAR
+========================================================= -->
+
+<aside class="sidebar">
+
+    <div class="brand">
+
+        <div class="brand-mark">
+            N
+        </div>
+
+        <div>
+
+            <div class="brand-name">
+                NEXUS
+            </div>
+
+            <div class="brand-sub">
+                Reliability Control
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <div class="nav-title">
+        Operations
+    </div>
+
+
+    <nav class="nav">
+
+        <button
+            class="active"
+            onclick="scrollToSection('overview')">
+
+            <span class="nav-icon">◈</span>
+            Overview
+
+        </button>
+
+
+        <button
+            onclick="scrollToSection('workers')">
+
+            <span class="nav-icon">◉</span>
+            Workers
+
+        </button>
+
+
+        <button
+            onclick="scrollToSection('events')">
+
+            <span class="nav-icon">≡</span>
+            Audit History
+
+        </button>
+
+
+        <button
+            onclick="scrollToSection('releases')">
+
+            <span class="nav-icon">↻</span>
+            Releases
+
+        </button>
+
+
+        <button
+            onclick="scrollToSection('failures')">
+
+            <span class="nav-icon">⚠</span>
+            Failure Lab
+
+        </button>
+
+    </nav>
+
+
+    <div class="sidebar-bottom">
+
+        <div class="system-line">
+
+            <div class="system-status">
+
+                <span class="dot"></span>
+
+                <span>
+                    Local system
+                </span>
+
+            </div>
+
+            <span id="sidebarHealth">
+                OK
+            </span>
+
+        </div>
+
+    </div>
+
+</aside>
+
+
+<!-- =========================================================
+     MAIN
+========================================================= -->
+
+<main class="main">
+
+
+<header
+    class="topbar"
+    id="overview">
+
+    <div>
+
+        <div class="eyebrow">
+            Infrastructure Engineering
+        </div>
+
+        <h1 class="page-title">
+            Reliability Control Plane
+        </h1>
+
+        <p class="page-description">
+            Observe work, workers, releases and failure recovery
+            from one place.
+        </p>
+
+    </div>
+
+
+    <div class="top-actions">
+
+        <div class="live-badge">
+
+            <span class="dot"></span>
+
+            LIVE
+
+        </div>
+
+        <div
+            class="refresh-info"
+            id="refreshTime">
+
+            Updating...
+
+        </div>
+
+    </div>
+
+</header>
+
+
+<!-- =========================================================
+     HEALTH
+========================================================= -->
+
+<section
+    class="health-banner"
+    id="healthBanner">
+
+    <div
+        class="health-icon"
+        id="healthIcon">
+
+        ✓
+
+    </div>
+
+
+    <div class="health-main">
+
+        <div
+            class="health-title"
+            id="healthTitle">
+
+            System operating normally
+
+        </div>
+
+        <div
+            class="health-text"
+            id="healthText">
+
+            Checking platform state...
+
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- =========================================================
+     METRICS
+========================================================= -->
+
+<section class="metrics">
+
+
+    <div class="metric pending">
+
+        <div class="metric-label">
+            Waiting
+        </div>
+
+        <div
+            class="metric-value"
+            id="pending">
+
+            0
+
+        </div>
+
+        <div class="metric-sub">
+            Jobs in queue
+        </div>
+
+    </div>
+
+
+    <div class="metric processing">
+
+        <div class="metric-label">
+            Processing
+        </div>
+
+        <div
+            class="metric-value"
+            id="processing">
+
+            0
+
+        </div>
+
+        <div class="metric-sub">
+            Currently running
+        </div>
+
+    </div>
+
+
+    <div class="metric completed">
+
+        <div class="metric-label">
+            Completed
+        </div>
+
+        <div
+            class="metric-value"
+            id="completed">
+
+            0
+
+        </div>
+
+        <div class="metric-sub">
+            Successfully handled
+        </div>
+
+    </div>
+
+
+    <div class="metric dead">
+
+        <div class="metric-label">
+            Dead
+        </div>
+
+        <div
+            class="metric-value"
+            id="dead">
+
+            0
+
+        </div>
+
+        <div class="metric-sub">
+            Need attention
+        </div>
+
+    </div>
+
+
+    <div class="metric workers">
+
+        <div class="metric-label">
+            Workers
+        </div>
+
+        <div
+            class="metric-value"
+            id="workers">
+
+            0
+
+        </div>
+
+        <div class="metric-sub">
+            Registered components
+        </div>
+
+    </div>
+
+
+    <!-- NEW: OLDEST WAITING -->
+
+    <div class="metric waiting-age">
+
+        <div class="metric-label">
+            Oldest Waiting
+        </div>
+
+        <div
+            class="metric-value"
+            id="oldestWaiting">
+
+            0s
+
+        </div>
+
+        <div class="metric-sub">
+            Age of oldest queued job
+        </div>
+
+    </div>
+
+
+</section>
+
+
+<!-- =========================================================
+     QUEUE + WORKERS
+========================================================= -->
+
+<section class="dashboard-grid">
+
+
+    <div class="panel">
+
+        <div class="panel-header">
+
+            <div>
+
+                <div class="panel-title">
+                    Work Pipeline
+                </div>
+
+                <div class="panel-subtitle">
+                    Current state of accepted work
+                </div>
+
+            </div>
+
+            <span
+                class="status-pill status-running">
+
+                LIVE
+
+            </span>
+
+        </div>
+
+
+        <div class="queue-content">
+
+            <div
+                class="queue-visual"
+                id="queueVisual">
+
+                <div
+                    class="queue-segment queue-pending"
+                    id="queuePending">
+                </div>
+
+                <div
+                    class="queue-segment queue-processing"
+                    id="queueProcessing">
+                </div>
+
+                <div
+                    class="queue-segment queue-completed"
+                    id="queueCompleted">
+                </div>
+
+                <div
+                    class="queue-segment queue-dead"
+                    id="queueDead">
+                </div>
+
+            </div>
+
+
+            <div class="queue-legend">
+
+                <div class="legend-item">
+
+                    <span
+                        class="legend-dot"
+                        style="background:var(--yellow)">
+                    </span>
+
+                    Waiting
+
+                </div>
+
+
+                <div class="legend-item">
+
+                    <span
+                        class="legend-dot"
+                        style="background:var(--blue)">
+                    </span>
+
+                    Processing
+
+                </div>
+
+
+                <div class="legend-item">
+
+                    <span
+                        class="legend-dot"
+                        style="background:var(--green)">
+                    </span>
+
+                    Completed
+
+                </div>
+
+
+                <div class="legend-item">
+
+                    <span
+                        class="legend-dot"
+                        style="background:var(--red)">
+                    </span>
+
+                    Dead
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- WORKERS -->
+
+    <div
+        class="panel"
+        id="workers">
+
+        <div class="panel-header">
+
+            <div>
+
+                <div class="panel-title">
+                    Worker Health
+                </div>
+
+                <div class="panel-subtitle">
+                    Component state & heartbeat
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div
+            class="worker-list"
+            id="workerList">
+
+            <div class="empty">
+                Loading workers...
+            </div>
+
+        </div>
+
+    </div>
+
+
+</section>
+
+
+<!-- =========================================================
+     EVENTS
+========================================================= -->
+
+<section
+    class="panel events-panel"
+    id="events">
+
+    <div class="panel-header">
+
+        <div>
+
+            <div class="panel-title">
+                Recent Activity
+            </div>
+
+            <div class="panel-subtitle">
+                What NEXUS did, when, and why
+            </div>
+
+        </div>
+
+        <div class="panel-actions">
+
+            <span
+                class="status-pill status-running">
+
+                AUDIT
+
+            </span>
+
+        </div>
+
+    </div>
+
+
+    <div class="event-toolbar">
+
+        <input
+            class="search"
+            id="eventSearch"
+            placeholder="Search events, jobs, messages..."
+            oninput="renderEvents()"
+        >
+
+
+        <select
+            class="filter"
+            id="eventFilter"
+            onchange="renderEvents()">
+
+            <option value="ALL">
+                All events
+            </option>
+
+            <option value="JOB">
+                Jobs
+            </option>
+
+            <option value="WORKER">
+                Workers
+            </option>
+
+            <option value="RELEASE">
+                Releases
+            </option>
+
+        </select>
+
+    </div>
+
+
+    <div
+        class="events"
+        id="eventList">
+
+        <div class="empty">
+            Loading activity...
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- =========================================================
+     RELEASES
+========================================================= -->
+
+<section
+    class="release-grid"
+    id="releases">
+
+
+    <div class="panel">
+
+        <div class="panel-header">
+
+            <div>
+
+                <div class="panel-title">
+                    Active Release
+                </div>
+
+                <div class="panel-subtitle">
+                    Current deployed version
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="release-current">
+
+            <div class="metric-label">
+                CURRENT VERSION
+            </div>
+
+            <div
+                class="release-version"
+                id="currentRelease">
+
+                —
+
+            </div>
+
+            <div
+                class="release-target"
+                id="rollbackTarget">
+
+                No rollback target
+
+            </div>
+
+
+            <div class="release-actions">
+
+                <button
+                    class="btn btn-primary"
+                    onclick="deployRelease()">
+
+                    + Deploy Release
+
+                </button>
+
+
+                <button
+                    class="btn btn-danger"
+                    onclick="rollbackCurrentRelease()">
+
+                    ↶ Rollback
+
+                </button>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <div class="panel">
+
+        <div class="panel-header">
+
+            <div>
+
+                <div class="panel-title">
+                    Release History
+                </div>
+
+                <div class="panel-subtitle">
+                    Deployment and rollback timeline
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div style="overflow:auto;">
+
+            <table class="release-table">
+
+                <thead>
+
+                    <tr>
+
+                        <th>
+                            Version
+                        </th>
+
+                        <th>
+                            Status
+                        </th>
+
+                        <th>
+                            Rollback
+                        </th>
+
+                        <th>
+                            Created
+                        </th>
+
+                    </tr>
+
+                </thead>
+
+
+                <tbody id="releaseTable">
+
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </div>
+
+
+</section>
+
+
+<!-- =========================================================
+     FAILURE LAB
+========================================================= -->
+
+<section
+    class="panel"
+    id="failures">
+
+    <div class="panel-header">
+
+        <div>
+
+            <div class="panel-title">
+                Failure Simulation Lab
+            </div>
+
+            <div class="panel-subtitle">
+                Deliberately exercise NEXUS recovery behaviour
+            </div>
+
+        </div>
+
+
+        <span
+            class="status-pill status-retry">
+
+            TEST MODE
+
+        </span>
+
+    </div>
+
+
+    <div class="failure-grid">
+
+
+        <div class="failure-card">
+
+            <div class="failure-icon">
+                ✓
+            </div>
+
+            <div class="failure-name">
+                Normal Job
+            </div>
+
+            <div class="failure-desc">
+                Send healthy work through the normal processing path.
+            </div>
+
+            <button
+                class="btn btn-primary"
+                onclick="createNormal()">
+
+                Run Test
+
+            </button>
+
+        </div>
+
+
+        <div class="failure-card">
+
+            <div class="failure-icon">
+                ⚠
+            </div>
+
+            <div class="failure-name">
+                Job Failure
+            </div>
+
+            <div class="failure-desc">
+                Force a job to fail and observe retry backoff.
+            </div>
+
+            <button
+                class="btn btn-danger"
+                onclick="createFailure()">
+
+                Trigger
+
+            </button>
+
+        </div>
+
+
+        <div class="failure-card">
+
+            <div class="failure-icon">
+                ⟳
+            </div>
+
+            <div class="failure-name">
+                Worker Crash
+            </div>
+
+            <div class="failure-desc">
+                Kill a worker during processing and observe recovery.
+            </div>
+
+            <button
+                class="btn btn-danger"
+                onclick="createCrash()">
+
+                Trigger
+
+            </button>
+
+        </div>
+
+
+        <div class="failure-card">
+
+            <div class="failure-icon">
+                ◌
+            </div>
+
+            <div class="failure-name">
+                Slow Worker
+            </div>
+
+            <div class="failure-desc">
+                Simulate slow processing and observe the live state.
+            </div>
+
+            <button
+                class="btn btn-ghost"
+                onclick="createSlow()">
+
+                Trigger
+
+            </button>
+
+        </div>
+
+
+    </div>
+
+</section>
+
+
+</main>
+
+
+<!-- =========================================================
+     MOBILE NAV
+========================================================= -->
+
+<nav class="mobile-nav">
+
+    <button
+        class="active"
+        onclick="scrollToSection('overview')">
+
+        Overview
+
+    </button>
+
+    <button
+        onclick="scrollToSection('workers')">
+
+        Workers
+
+    </button>
+
+    <button
+        onclick="scrollToSection('events')">
+
+        Events
+
+    </button>
+
+    <button
+        onclick="scrollToSection('releases')">
+
+        Releases
+
+    </button>
+
+    <button
+        onclick="scrollToSection('failures')">
+
+        Break
+
+    </button>
+
+</nav>
+
+
+<script>
+
+/* =========================================================
+   GLOBAL STATE
+========================================================= */
+
+let eventData = [];
+let releaseData = [];
+
+
+/* =========================================================
+   API
+========================================================= */
+
+async function api(url, options = {}) {
+
+    const response =
+        await fetch(url, options);
+
+    if (!response.ok) {
+
+        let error;
+
+        try {
+            error = await response.json();
+        }
+
+        catch {
+            error = {
+                detail: "Request failed"
+            };
+        }
+
+        throw new Error(
+            error.detail ||
+            "Request failed"
+        );
+    }
+
+    return response.json();
+}
+
+
+/* =========================================================
+   PLATFORM STATUS
+========================================================= */
+
+async function refreshStatus() {
+
+    try {
+
+        const status =
+            await api("/status");
+
+        const jobs =
+            status.jobs;
+
+
+        document.getElementById(
+            "pending"
+        ).innerText =
+            jobs.pending;
+
+
+        document.getElementById(
+            "processing"
+        ).innerText =
+            jobs.processing;
+
+
+        document.getElementById(
+            "completed"
+        ).innerText =
+            jobs.completed;
+
+
+        document.getElementById(
+            "dead"
+        ).innerText =
+            jobs.dead;
+
+
+        document.getElementById(
+            "workers"
+        ).innerText =
+            status.workers.length;
+
+
+        /* =================================================
+           OLDEST WAITING
+        ================================================= */
+
+        const oldestWaiting =
+            jobs.oldest_waiting_seconds || 0;
+
+        const oldestElement =
+            document.getElementById(
+                "oldestWaiting"
+            );
+
+
+        if (oldestWaiting < 60) {
+
+            oldestElement.innerText =
+                oldestWaiting + "s";
+
+        }
+
+        else if (oldestWaiting < 3600) {
+
+            oldestElement.innerText =
+                Math.floor(
+                    oldestWaiting / 60
+                ) + "m";
+
+        }
+
+        else {
+
+            oldestElement.innerText =
+                Math.floor(
+                    oldestWaiting / 3600
+                ) + "h";
+
+        }
+
+
+        updateQueue(jobs);
+
+        updateHealth(status);
+
+        renderWorkers(
+            status.workers
+        );
+
+
+        document.getElementById(
+            "refreshTime"
+        ).innerText =
+            "Updated " +
+            new Date()
+                .toLocaleTimeString();
+
+
+    }
+
+    catch (error) {
+
+        showConnectionError(error);
+
+    }
+
+}
+
+
+/* =========================================================
+   QUEUE
+========================================================= */
+
+function updateQueue(jobs) {
+
+    const total =
+        jobs.pending +
+        jobs.processing +
+        jobs.completed +
+        jobs.dead;
+
+
+    if (total === 0) {
+
+        document.getElementById(
+            "queuePending"
+        ).style.width = "0%";
+
+        document.getElementById(
+            "queueProcessing"
+        ).style.width = "0%";
+
+        document.getElementById(
+            "queueCompleted"
+        ).style.width = "0%";
+
+        document.getElementById(
+            "queueDead"
+        ).style.width = "0%";
+
+        return;
+    }
+
+
+    document.getElementById(
+        "queuePending"
+    ).style.width =
+        (
+            jobs.pending /
+            total *
+            100
+        ) + "%";
+
+
+    document.getElementById(
+        "queueProcessing"
+    ).style.width =
+        (
+            jobs.processing /
+            total *
+            100
+        ) + "%";
+
+
+    document.getElementById(
+        "queueCompleted"
+    ).style.width =
+        (
+            jobs.completed /
+            total *
+            100
+        ) + "%";
+
+
+    document.getElementById(
+        "queueDead"
+    ).style.width =
+        (
+            jobs.dead /
+            total *
+            100
+        ) + "%";
+
+}
+
+
+/* =========================================================
+   HEALTH
+========================================================= */
+
+function updateHealth(status) {
+
+    const banner =
+        document.getElementById(
+            "healthBanner"
+        );
+
+    const icon =
+        document.getElementById(
+            "healthIcon"
+        );
+
+    const title =
+        document.getElementById(
+            "healthTitle"
+        );
+
+    const text =
+        document.getElementById(
+            "healthText"
+        );
+
+    const sidebar =
+        document.getElementById(
+            "sidebarHealth"
+        );
+
+
+    if (status.healthy) {
+
+        banner.className =
+            "health-banner";
+
+        icon.innerText =
+            "✓";
+
+        title.innerText =
+            "System operating normally";
+
+        text.innerText =
+            status.message;
+
+        sidebar.innerText =
+            "OK";
+
+    }
+
+    else {
+
+        banner.className =
+            "health-banner bad";
+
+        icon.innerText =
+            "⚠";
+
+        title.innerText =
+            "Operator attention required";
+
+        text.innerText =
+            status.message;
+
+        sidebar.innerText =
+            "ATTN";
+
+    }
+
+}
+
+
+/* =========================================================
+   WORKERS
+========================================================= */
+
+function renderWorkers(workers) {
+
+    const container =
+        document.getElementById(
+            "workerList"
+        );
+
+
+    if (!workers.length) {
+
+        container.innerHTML =
+            `<div class="empty">
+                No workers registered.
+            </div>`;
+
+        return;
+    }
+
+
+    container.innerHTML = "";
+
+
+    workers.forEach(worker => {
+
+        const status =
+            (
+                worker.status ||
+                "UNKNOWN"
+            ).toUpperCase();
+
+
+        let statusClass =
+            "status-running";
+
+
+        if (
+            status.includes("PROCESS")
+        ) {
+
+            statusClass =
+                "status-processing";
+
+        }
+
+        else if (
+            status.includes("RESTART")
+        ) {
+
+            statusClass =
+                "status-retry";
+
+        }
+
+        else if (
+            status.includes("DISABLED")
+        ) {
+
+            statusClass =
+                "status-disabled";
+
+        }
+
+
+        const heartbeat =
+            worker.last_heartbeat
+            ? new Date(
+                worker.last_heartbeat
+            ).toLocaleTimeString()
+            : "—";
+
+
+        const row =
+            document.createElement("div");
+
+
+        row.className =
+            "worker";
+
+
+        row.innerHTML = `
+
+            <div class="worker-icon">
+                ◉
+            </div>
+
+            <div class="worker-info">
+
+                <div class="worker-name">
+                    ${escapeHtml(worker.id)}
+                </div>
+
+                <div class="worker-meta">
+                    Heartbeat ${heartbeat}
+                    ·
+                    ${worker.restart_count || 0}
+                    restarts
+                </div>
+
+            </div>
+
+            <div class="worker-state">
+
+                <span
+                    class="status-pill ${statusClass}">
+
+                    ${escapeHtml(status)}
+
+                </span>
+
+            </div>
+
+        `;
+
+
+        container.appendChild(row);
+
+    });
+
+}
+
+
+/* =========================================================
+   EVENTS
+========================================================= */
+
+async function loadEvents() {
+
+    try {
+
+        eventData =
+            await api("/events");
+
+        renderEvents();
+
+    }
+
+    catch (error) {
+
+        console.error(error);
+
+    }
+
+}
+
+
+function renderEvents() {
+
+    const container =
+        document.getElementById(
+            "eventList"
+        );
+
+
+    const search =
+        (
+            document.getElementById(
+                "eventSearch"
+            ).value ||
+            ""
+        ).toLowerCase();
+
+
+    const filter =
+        document.getElementById(
+            "eventFilter"
+        ).value;
+
+
+    const filtered =
+        eventData.filter(event => {
+
+            const text =
+                JSON.stringify(
+                    event
+                ).toLowerCase();
+
+
+            const matchesSearch =
+                !search ||
+                text.includes(search);
+
+
+            const matchesFilter =
+                filter === "ALL" ||
+                (
+                    event.entity_type ||
+                    ""
+                ).toUpperCase()
+                === filter;
+
+
+            return (
+                matchesSearch &&
+                matchesFilter
+            );
+
+        });
+
+
+    if (!filtered.length) {
+
+        container.innerHTML =
+            `<div class="empty">
+                No matching events.
+            </div>`;
+
+        return;
+    }
+
+
+    container.innerHTML = "";
+
+
+    filtered
+        .slice(0, 80)
+        .forEach(event => {
+
+            const row =
+                document.createElement("div");
+
+
+            row.className =
+                "event";
+
+
+            const eventType =
+                (
+                    event.event_type ||
+                    "EVENT"
+                ).toUpperCase();
+
+
+            let eventClass =
+                "event-accepted";
+
+
+            if (
+                eventType.includes(
+                    "COMPLETED"
+                )
+            ) {
+
+                eventClass =
+                    "event-completed";
+
+            }
+
+            else if (
+                eventType.includes(
+                    "FAILED"
+                ) ||
+                eventType.includes(
+                    "DEAD"
+                )
+            ) {
+
+                eventClass =
+                    "event-dead";
+
+            }
+
+            else if (
+                eventType.includes(
+                    "RETRY"
+                )
+            ) {
+
+                eventClass =
+                    "event-retry";
+
+            }
+
+            else if (
+                eventType.includes(
+                    "RELEASE"
+                )
+            ) {
+
+                eventClass =
+                    "event-release";
+
+            }
+
+            else if (
+                eventType.includes(
+                    "RECOVER"
+                ) ||
+                eventType.includes(
+                    "RESTART"
+                )
+            ) {
+
+                eventClass =
+                    "event-recovered";
+
+            }
+
+
+            const timestamp =
+                event.timestamp
+                ? new Date(
+                    event.timestamp
+                ).toLocaleTimeString()
+                : "—";
+
+
+            row.innerHTML = `
+
+                <div class="event-time">
+                    ${timestamp}
+                </div>
+
+                <div
+                    class="event-type ${eventClass}">
+
+                    ${escapeHtml(eventType)}
+
+                </div>
+
+                <div class="event-entity">
+
+                    ${escapeHtml(
+                        event.entity_id ||
+                        event.entity_type ||
+                        "—"
+                    )}
+
+                </div>
+
+                <div class="event-message">
+
+                    ${escapeHtml(
+                        event.message ||
+                        event.reason ||
+                        "No message"
+                    )}
+
+                </div>
+
+            `;
+
+
+            container.appendChild(row);
+
+        });
+
+}
+
+
+/* =========================================================
+   RELEASES
+========================================================= */
+
+async function loadReleases() {
+
+    try {
+
+        releaseData =
+            await api("/releases");
+
+        renderReleases();
+
+    }
+
+    catch (error) {
+
+        console.error(error);
+
+    }
+
+}
+
+
+function renderReleases() {
+
+    const table =
+        document.getElementById(
+            "releaseTable"
+        );
+
+
+    const current =
+        releaseData.find(
+            release =>
+                release.status ===
+                "DEPLOYED"
+        );
+
+
+    document.getElementById(
+        "currentRelease"
+    ).innerText =
+        current
+        ? current.version
+        : "—";
+
+
+    document.getElementById(
+        "rollbackTarget"
+    ).innerText =
+        current &&
+        current.rollback_to
+        ? "Rollback available → " +
+          current.rollback_to
+        : "No rollback target";
+
+
+    table.innerHTML = "";
+
+
+    if (!releaseData.length) {
+
+        table.innerHTML =
+            `<tr>
+                <td colspan="4">
+                    No releases yet.
+                </td>
+            </tr>`;
+
+        return;
+    }
+
+
+    releaseData.forEach(release => {
+
+        const row =
+            document.createElement("tr");
+
+
+        row.innerHTML = `
+
+            <td>
+                <strong>
+                    ${escapeHtml(
+                        release.version
+                    )}
+                </strong>
+            </td>
+
+            <td>
+
+                <span
+                    class="status-pill
+                    ${
+                        release.status ===
+                        "DEPLOYED"
+                        ? "status-running"
+                        : release.status ===
+                          "ROLLED_BACK"
+                        ? "status-dead"
+                        : "status-pending"
+                    }">
+
+                    ${escapeHtml(
+                        release.status
+                    )}
+
+                </span>
+
+            </td>
+
+            <td>
+                ${escapeHtml(
+                    release.rollback_to ||
+                    "—"
+                )}
+            </td>
+
+            <td>
+                ${
+                    release.created_at
+                    ? new Date(
+                        release.created_at
+                    ).toLocaleString()
+                    : "—"
+                }
+            </td>
+
+        `;
+
+
+        table.appendChild(row);
+
+    });
+
+}
+
+
+/* =========================================================
+   JOB CREATION
+========================================================= */
+
+async function createJob(payload) {
+
+    const id =
+        "dashboard-" +
+        Date.now();
+
+
+    try {
+
+        await api(
+            "/jobs",
+            {
+                method: "POST",
+
+                headers: {
+                    "Content-Type":
+                        "application/json"
+                },
+
+                body:
+                    JSON.stringify({
+                        id: id,
+                        type:
+                            "dashboard-demo",
+                        payload:
+                            payload
+                    })
+            }
+        );
+
+
+        await refreshAll();
+
+    }
+
+    catch (error) {
+
+        alert(
+            error.message
+        );
+
+    }
+
+}
+
+
+function createNormal() {
+
+    createJob({
+        message:
+            "Normal dashboard job"
+    });
+
+}
+
+
+function createFailure() {
+
+    createJob({
+        fail: true
+    });
+
+}
+
+
+function createCrash() {
+
+    const confirmed =
+        confirm(
+            "This will intentionally crash the worker. Continue?"
+        );
+
+
+    if (!confirmed) {
+        return;
+    }
+
+
+    createJob({
+        crash_worker: true
+    });
+
+}
+
+
+function createSlow() {
+
+    createJob({
+        slow: true
+    });
+
+}
+
+
+/* =========================================================
+   RELEASE DEPLOYMENT
+========================================================= */
+
+async function deployRelease() {
+
+    const version =
+        prompt(
+            "Enter new release version:",
+            "v" + Date.now()
+        );
+
+
+    if (!version) {
+        return;
+    }
+
+
+    try {
+
+        const result =
+            await api(
+                "/releases?version=" +
+                encodeURIComponent(version),
+                {
+                    method: "POST"
+                }
+            );
+
+
+        alert(
+            "Release " +
+            result.version +
+            " deployed.\n\n" +
+            "Rollback target: " +
+            (
+                result.rollback_to ||
+                "none"
+            )
+        );
+
+
+        await refreshAll();
+
+    }
+
+    catch (error) {
+
+        alert(
+            error.message
+        );
+
+    }
+
+}
+
+
+/* =========================================================
+   ROLLBACK
+========================================================= */
+
+async function rollbackCurrentRelease() {
+
+    const current =
+        releaseData.find(
+            release =>
+                release.status ===
+                "DEPLOYED"
+        );
+
+
+    if (!current) {
+
+        alert(
+            "No active release found."
+        );
+
+        return;
+    }
+
+
+    if (!current.rollback_to) {
+
+        alert(
+            "Rollback unavailable: " +
+            "no previous release."
+        );
+
+        return;
+    }
+
+
+    const confirmed =
+        confirm(
+            "Rollback " +
+            current.version +
+            " → " +
+            current.rollback_to +
+            "?"
+        );
+
+
+    if (!confirmed) {
+        return;
+    }
+
+
+    try {
+
+        const result =
+            await api(
+                "/releases/" +
+                current.id +
+                "/rollback",
+                {
+                    method: "POST"
+                }
+            );
+
+
+        alert(
+            result.message
+        );
+
+
+        await refreshAll();
+
+    }
+
+    catch (error) {
+
+        alert(
+            error.message
+        );
+
+    }
+
+}
+
+
+/* =========================================================
+   REFRESH EVERYTHING
+========================================================= */
+
+async function refreshAll() {
+
+    await Promise.all([
+        refreshStatus(),
+        loadEvents(),
+        loadReleases()
+    ]);
+
+}
+
+
+/* =========================================================
+   NAVIGATION
+========================================================= */
+
+function scrollToSection(id) {
+
+    const element =
+        document.getElementById(id);
+
+
+    if (!element) {
+        return;
+    }
+
+
+    element.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+    });
+
+}
+
+
+/* =========================================================
+   CONNECTION ERROR
+========================================================= */
+
+function showConnectionError(error) {
+
+    const banner =
+        document.getElementById(
+            "healthBanner"
+        );
+
+
+    banner.className =
+        "health-banner bad";
+
+
+    document.getElementById(
+        "healthIcon"
+    ).innerText =
+        "×";
+
+
+    document.getElementById(
+        "healthTitle"
+    ).innerText =
+        "NEXUS API unavailable";
+
+
+    document.getElementById(
+        "healthText"
+    ).innerText =
+        "Unable to read current platform state.";
+
+
+    document.getElementById(
+        "sidebarHealth"
+    ).innerText =
+        "OFFLINE";
+
+}
+
+
+/* =========================================================
+   HTML ESCAPING
+========================================================= */
+
+function escapeHtml(value) {
+
+    const div =
+        document.createElement(
+            "div"
+        );
+
+
+    div.textContent =
+        value == null
+        ? ""
+        : String(value);
+
+
+    return div.innerHTML;
+
+}
+
+
+/* =========================================================
+   START
+========================================================= */
+
+refreshAll();
+
+
+setInterval(
+    refreshAll,
+    3000
+);
+
+</script>
+
+
+</body>
+
+</html>
